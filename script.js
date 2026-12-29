@@ -1,636 +1,477 @@
 // Income Generator Hub - JavaScript Functionality
-
-// Global variables
-let stripe;
-let emailSubscribers = 0;
-
-// Theme Toggle Functionality
-function initThemeToggle() {
-    const themeToggle = document.getElementById('theme-toggle');
-    const html = document.documentElement;
-    
-    // Check for saved theme preference or default to light
-    const savedTheme = localStorage.getItem('theme') || 'light';
-    html.setAttribute('data-theme', savedTheme);
-    
-    // Update button icon based on current theme
-    updateThemeIcon(savedTheme);
-    
-    // Theme toggle click handler
-    themeToggle.addEventListener('click', () => {
-        const currentTheme = html.getAttribute('data-theme');
-        const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-        
-        html.setAttribute('data-theme', newTheme);
-        localStorage.setItem('theme', newTheme);
-        updateThemeIcon(newTheme);
-    });
-}
-
-function updateThemeIcon(theme) {
-    const lightIcon = document.querySelector('.theme-btn .light-icon');
-    const darkIcon = document.querySelector('.theme-btn .dark-icon');
-    
-    if (theme === 'dark') {
-        lightIcon.style.display = 'none';
-        darkIcon.style.display = 'block';
-    } else {
-        lightIcon.style.display = 'block';
-        darkIcon.style.display = 'none';
-    }
-}
-
-// Initialize the application
-document.addEventListener('DOMContentLoaded', function() {
-    initThemeToggle();
-    initializeApp();
-    setupEventListeners();
-    trackPageView();
-});
-
-// Initialize Stripe (replace with your publishable key)
-function initializeStripe() {
-    stripe = Stripe('pk_test_XXXXXXXXXXXXXXXXXXXXXXXX');
-}
-
-// Track page views and user interactions
-function trackPageView() {
-    // Google Analytics tracking
-    if (typeof gtag !== 'undefined') {
-        gtag('event', 'page_view', {
-            page_title: document.title,
-            page_location: window.location.href
-        });
-    }
-    
-    // Custom analytics tracking
-    trackVisitor();
-}
-
-// Track visitor data for income optimization
-function trackVisitor() {
-    const visitorData = {
-        timestamp: new Date().toISOString(),
-        page: window.location.pathname,
-        referrer: document.referrer,
-        userAgent: navigator.userAgent,
-        screenResolution: `${screen.width}x${screen.height}`
-    };
-    
-    // Store visitor data for income analytics
-    localStorage.setItem('visitorData', JSON.stringify(visitorData));
-    
-    // Track for conversion optimization
-    console.log('Visitor tracked for income optimization:', visitorData);
-}
-
-// Initialize application
-function initializeApp() {
-    initializeStripe();
-    loadEmailSubscriberCount();
-    setupAffiliateTracking();
-    setupAdOptimization();
-    animateStats();
-}
-
-// Setup event listeners
-function setupEventListeners() {
-    // Email form submission
-    const emailForm = document.getElementById('email-form');
-    if (emailForm) {
-        emailForm.addEventListener('submit', handleEmailSignup);
-    }
-    
-    // Affiliate link tracking
-    const affiliateLinks = document.querySelectorAll('.affiliate-link');
-    affiliateLinks.forEach(link => {
-        link.addEventListener('click', trackAffiliateClick);
-    });
-    
-    // Mobile navigation
-    const navToggle = document.querySelector('.nav-toggle');
-    const navMenu = document.querySelector('.nav-menu');
-    if (navToggle && navMenu) {
-        navToggle.addEventListener('click', () => {
-            navMenu.classList.toggle('active');
-        });
-    }
-    
-    // Smooth scrolling for navigation links
-    const navLinks = document.querySelectorAll('.nav-menu a[href^="#"]');
-    navLinks.forEach(link => {
-        link.addEventListener('click', handleSmoothScroll);
-    });
-    
-    // Track scroll depth for ad optimization
-    window.addEventListener('scroll', trackScrollDepth);
-}
-
-// Handle email signup (lead generation)
-async function handleEmailSignup(e) {
-    e.preventDefault();
-    
-    const emailInput = document.getElementById('email');
-    const email = emailInput.value.trim();
-    const submitButton = e.target.querySelector('button[type="submit"]');
-    
-    if (!validateEmail(email)) {
-        showNotification('Please enter a valid email address.', 'error');
-        return;
-    }
-    
-    // Show loading state
-    submitButton.classList.add('loading');
-    submitButton.disabled = true;
-    
-    try {
-        // Simulate email signup (replace with your email service API)
-        await subscribeToNewsletter(email);
-        
-        // Track conversion
-        trackEmailSignup(email);
-        
-        // Success feedback
-        showNotification('Success! Check your email for the free guide.', 'success');
-        emailInput.value = '';
-        
-        // Trigger download or redirect to thank you page
-        setTimeout(() => {
-            window.open('/downloads/income-starter-kit.pdf', '_blank');
-        }, 1000);
-        
-    } catch (error) {
-        console.error('Email signup error:', error);
-        showNotification('Something went wrong. Please try again.', 'error');
-    } finally {
-        submitButton.classList.remove('loading');
-        submitButton.disabled = false;
-    }
-}
-
-// Subscribe to newsletter (replace with your email service)
-async function subscribeToNewsletter(email) {
-    // Example with Mailchimp API (replace with your actual implementation)
-    const response = await fetch('/api/subscribe', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email })
-    });
-    
-    if (!response.ok) {
-        throw new Error('Subscription failed');
-    }
-    
-    // Update subscriber count
-    emailSubscribers++;
-    updateEmailSubscriberDisplay();
-    
-    return response.json();
-}
-
-// Track email signups for conversion optimization
-function trackEmailSignup(email) {
-    // Google Analytics conversion tracking
-    if (typeof gtag !== 'undefined') {
-        gtag('event', 'lead_generation', {
-            event_category: 'Email',
-            event_label: 'Newsletter Signup',
-            value: 1
-        });
-    }
-    
-    // Custom conversion tracking
-    const conversionData = {
-        type: 'email_signup',
-        email: email,
-        timestamp: new Date().toISOString(),
-        page: window.location.pathname
-    };
-    
-    // Store for analytics
-    let conversions = JSON.parse(localStorage.getItem('conversions') || '[]');
-    conversions.push(conversionData);
-    localStorage.setItem('conversions', JSON.stringify(conversions));
-    
-    console.log('Email conversion tracked:', conversionData);
-}
-
-// Track affiliate link clicks (income source)
-function trackAffiliateClick(e) {
-    const link = e.currentTarget;
-    const product = link.dataset.product;
-    const url = link.href;
-    
-    // Track click for commission optimization
-    const clickData = {
-        product: product,
-        url: url,
-        timestamp: new Date().toISOString(),
-        referrer: window.location.href
-    };
-    
-    // Google Analytics event tracking
-    if (typeof gtag !== 'undefined') {
-        gtag('event', 'affiliate_click', {
-            event_category: 'Affiliate',
-            event_label: product,
-            transport_type: 'beacon'
-        });
-    }
-    
-    // Store affiliate click data
-    let affiliateClicks = JSON.parse(localStorage.getItem('affiliateClicks') || '[]');
-    affiliateClicks.push(clickData);
-    localStorage.setItem('affiliateClicks', JSON.stringify(affiliateClicks));
-    
-    console.log('Affiliate click tracked:', clickData);
-    
-    // Show conversion notification
-    showNotification(`Redirecting to ${product}... Earn us a commission by signing up!`, 'info');
-}
-
-// Handle premium subscription (Stripe integration)
-async function subscribe(plan) {
-    if (!stripe) {
-        showNotification('Payment system is loading. Please try again.', 'error');
-        return;
-    }
-    
-    const planPrices = {
+//
+// Configuration: replace the placeholders below with real values to enable
+// each feature. Until then the site says so honestly instead of pretending
+// a checkout or newsletter signup succeeded.
+const SITE_CONFIG = {
+    // Stripe publishable key (pk_live_... or pk_test_...) and the Price IDs
+    // created in the Stripe dashboard for each plan.
+    stripePublishableKey: 'pk_test_XXXXXXXXXXXXXXXXXXXXXXXX',
+    stripePriceIds: {
         starter: 'price_starter_monthly',
-        pro: 'price_pro_monthly', 
+        pro: 'price_pro_monthly',
         elite: 'price_elite_monthly'
-    };
-    
-    try {
-        // Track subscription attempt
-        if (typeof gtag !== 'undefined') {
-            gtag('event', 'subscription_attempt', {
-                event_category: 'Subscription',
-                event_label: plan,
-                value: getPlanValue(plan)
-            });
-        }
-        
-        // Create Stripe checkout session
-        const { error } = await stripe.redirectToCheckout({
-            lineItems: [{
-                price: planPrices[plan],
-                quantity: 1,
-            }],
-            mode: 'subscription',
-            successUrl: `${window.location.origin}/success?plan=${plan}`,
-            cancelUrl: `${window.location.origin}/cancel`,
-            customerEmail: getStoredEmail(),
-        });
-        
-        if (error) {
-            console.error('Stripe error:', error);
-            showNotification('Payment failed. Please try again.', 'error');
-        }
-        
-    } catch (error) {
-        console.error('Subscription error:', error);
-        showNotification('Something went wrong. Please try again.', 'error');
+    },
+    // Endpoint that accepts POST { email } as JSON and returns 2xx on
+    // success (your newsletter provider or a small serverless function).
+    // Leave empty while no newsletter backend exists.
+    newsletterEndpoint: ''
+};
+
+// A value still counts as unconfigured when it is empty or still contains
+// the template placeholders shipped with this site.
+function isPlaceholder(value) {
+    return !value ||
+        typeof value !== 'string' ||
+        value.includes('XXXX') ||
+        value === 'GA_MEASUREMENT_ID' ||
+        /^price_(starter|pro|elite)_monthly$/.test(value);
+}
+
+function checkoutConfigured(plan) {
+    return !isPlaceholder(SITE_CONFIG.stripePublishableKey) &&
+        !isPlaceholder(SITE_CONFIG.stripePriceIds[plan]);
+}
+
+function newsletterConfigured() {
+    return !isPlaceholder(SITE_CONFIG.newsletterEndpoint);
+}
+
+// Pure affiliate-income estimate, shared by the calculator UI and tests.
+// Returns { monthly, yearly } or { error } with a visitor-facing reason.
+function calculateAffiliateIncome(visitors, conversionRate, avgCommission) {
+    if (![visitors, conversionRate, avgCommission].every(Number.isFinite)) {
+        return { error: 'Please enter a number in every field.' };
     }
-}
-
-// Get plan value for analytics
-function getPlanValue(plan) {
-    const values = { starter: 29, pro: 79, elite: 199 };
-    return values[plan] || 0;
-}
-
-// Calculate potential affiliate income
-function calculateIncome() {
-    const visitors = parseInt(document.getElementById('visitors').value) || 0;
-    const conversionRate = parseFloat(document.getElementById('conversion').value) || 0;
-    const avgCommission = parseFloat(document.getElementById('commission').value) || 0;
-    
-    if (visitors <= 0 || conversionRate <= 0 || avgCommission <= 0) {
-        showNotification('Please enter valid numbers for all fields.', 'error');
-        return;
+    if (visitors <= 0) {
+        return { error: 'Monthly visitors must be more than zero.' };
     }
-    
-    const monthlyIncome = visitors * (conversionRate / 100) * avgCommission;
-    const yearlyIncome = monthlyIncome * 12;
-    
-    const resultDiv = document.getElementById('income-result');
-    resultDiv.innerHTML = `
-        <h4>Potential Income:</h4>
-        <p><strong>Monthly:</strong> $${monthlyIncome.toFixed(2)}</p>
-        <p><strong>Yearly:</strong> $${yearlyIncome.toFixed(2)}</p>
-    `;
-    
-    // Track calculator usage
-    if (typeof gtag !== 'undefined') {
-        gtag('event', 'calculator_use', {
-            event_category: 'Tools',
-            event_label: 'Income Calculator',
-            value: Math.round(monthlyIncome)
-        });
+    if (conversionRate <= 0 || conversionRate > 100) {
+        return { error: 'Conversion rate must be between 0 and 100 percent.' };
     }
-}
-
-// Setup affiliate tracking
-function setupAffiliateTracking() {
-    // Track affiliate performance
-    const affiliateData = {
-        session: generateSessionId(),
-        timestamp: new Date().toISOString(),
-        page: window.location.pathname
-    };
-    
-    sessionStorage.setItem('affiliateSession', JSON.stringify(affiliateData));
-}
-
-// Setup ad optimization
-function setupAdOptimization() {
-    // Optimize ad placement based on user behavior
-    optimizeAdPlacement();
-    
-    // A/B test ad formats
-    runAdABTest();
-}
-
-// Optimize ad placement for maximum revenue
-function optimizeAdPlacement() {
-    const adContainer = document.querySelector('.ad-container');
-    if (!adContainer) return;
-    
-    // Track ad viewability
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                trackAdView();
-            }
-        });
-    }, { threshold: 0.5 });
-    
-    observer.observe(adContainer);
-}
-
-// Track ad views for optimization
-function trackAdView() {
-    if (typeof gtag !== 'undefined') {
-        gtag('event', 'ad_view', {
-            event_category: 'Advertising',
-            event_label: 'Banner Ad',
-            transport_type: 'beacon'
-        });
+    if (avgCommission <= 0) {
+        return { error: 'Average commission must be more than zero.' };
     }
-    
-    console.log('Ad view tracked for revenue optimization');
+    const monthly = visitors * (conversionRate / 100) * avgCommission;
+    return { monthly, yearly: monthly * 12 };
 }
 
-// A/B test different ad formats
-function runAdABTest() {
-    const testGroup = Math.random() < 0.5 ? 'A' : 'B';
-    
-    // Store test group for analytics
-    sessionStorage.setItem('adTestGroup', testGroup);
-    
-    // Apply different ad configurations based on test group
-    if (testGroup === 'B') {
-        // Test alternative ad format
-        document.body.classList.add('ad-test-b');
-    }
-}
-
-// Track scroll depth for engagement metrics
-let maxScrollDepth = 0;
-function trackScrollDepth() {
-    const scrollDepth = Math.round((window.scrollY / (document.body.scrollHeight - window.innerHeight)) * 100);
-    
-    if (scrollDepth > maxScrollDepth) {
-        maxScrollDepth = scrollDepth;
-        
-        // Track significant scroll milestones
-        if (scrollDepth >= 25 && scrollDepth < 50) {
-            trackScrollMilestone(25);
-        } else if (scrollDepth >= 50 && scrollDepth < 75) {
-            trackScrollMilestone(50);
-        } else if (scrollDepth >= 75 && scrollDepth < 90) {
-            trackScrollMilestone(75);
-        } else if (scrollDepth >= 90) {
-            trackScrollMilestone(90);
-        }
-    }
-}
-
-// Track scroll milestones
-function trackScrollMilestone(depth) {
-    if (typeof gtag !== 'undefined') {
-        gtag('event', 'scroll_depth', {
-            event_category: 'Engagement',
-            event_label: `${depth}%`,
-            value: depth
-        });
-    }
-}
-
-// Animate statistics on page load
-function animateStats() {
-    const statNumbers = document.querySelectorAll('.stat-card h3');
-    
-    statNumbers.forEach(stat => {
-        const finalValue = stat.textContent;
-        const numericValue = parseInt(finalValue.replace(/[^0-9]/g, ''));
-        
-        if (isNaN(numericValue)) return;
-        
-        let currentValue = 0;
-        const increment = numericValue / 50;
-        const timer = setInterval(() => {
-            currentValue += increment;
-            
-            if (currentValue >= numericValue) {
-                stat.textContent = finalValue;
-                clearInterval(timer);
-            } else {
-                const formatted = Math.floor(currentValue).toLocaleString();
-                stat.textContent = finalValue.replace(/[0-9,]+/, formatted);
-            }
-        }, 30);
+function formatCurrency(amount) {
+    return amount.toLocaleString('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        maximumFractionDigits: 2
     });
 }
 
-// Load email subscriber count
-function loadEmailSubscriberCount() {
-    // Simulate loading subscriber count from database
-    emailSubscribers = parseInt(localStorage.getItem('emailSubscribers') || '10000');
-    updateEmailSubscriberDisplay();
-}
-
-// Update email subscriber count display
-function updateEmailSubscriberDisplay() {
-    const subscriberStat = document.querySelector('.stat-card h3');
-    if (subscriberStat && subscriberStat.textContent.includes('10,000')) {
-        subscriberStat.textContent = `${emailSubscribers.toLocaleString()}+`;
-    }
-}
-
-// Smooth scrolling for navigation
-function handleSmoothScroll(e) {
-    e.preventDefault();
-    const targetId = e.currentTarget.getAttribute('href');
-    const targetSection = document.querySelector(targetId);
-    
-    if (targetSection) {
-        const offsetTop = targetSection.offsetTop - 80; // Account for fixed header
-        window.scrollTo({
-            top: offsetTop,
-            behavior: 'smooth'
-        });
-    }
-}
-
-// Utility functions
 function validateEmail(email) {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email);
+    return typeof email === 'string' && emailRegex.test(email);
 }
 
-function generateSessionId() {
-    return Math.random().toString(36).substr(2, 9);
+// Everything below needs a browser; guarding it keeps this file loadable
+// (and testable) under Node.
+if (typeof document !== 'undefined') {
+    initSite();
 }
 
-function getStoredEmail() {
-    // Get email from previous signup or return empty
-    const conversions = JSON.parse(localStorage.getItem('conversions') || '[]');
-    const lastEmailSignup = conversions.find(c => c.type === 'email_signup');
-    return lastEmailSignup ? lastEmailSignup.email : '';
-}
+function initSite() {
+    let stripe = null;
 
-// Show notifications to users
-function showNotification(message, type = 'info') {
-    // Remove existing notifications
-    const existingNotification = document.querySelector('.notification');
-    if (existingNotification) {
-        existingNotification.remove();
+    document.addEventListener('DOMContentLoaded', function () {
+        initThemeToggle();
+        initializeStripe();
+        setupEventListeners();
+        animateStats();
+        updateFooterYear();
+        updateCheckoutNote();
+        trackPageView();
+    });
+
+    // Theme Toggle Functionality
+    function initThemeToggle() {
+        const themeToggle = document.getElementById('theme-toggle');
+        if (!themeToggle) return;
+        const html = document.documentElement;
+
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        html.setAttribute('data-theme', savedTheme);
+        updateThemeIcon(savedTheme);
+
+        themeToggle.addEventListener('click', () => {
+            const newTheme = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            updateThemeIcon(newTheme);
+        });
     }
-    
-    // Create notification element
-    const notification = document.createElement('div');
-    notification.className = `notification notification-${type}`;
-    notification.innerHTML = `
-        <span>${message}</span>
-        <button onclick="this.parentElement.remove()">&times;</button>
-    `;
-    
-    // Add styles
-    notification.style.cssText = `
-        position: fixed;
-        top: 100px;
-        right: 20px;
-        background: ${type === 'success' ? '#28a745' : type === 'error' ? '#dc3545' : '#007bff'};
-        color: white;
-        padding: 15px 20px;
-        border-radius: 5px;
-        box-shadow: 0 5px 15px rgba(0,0,0,0.2);
-        z-index: 10000;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        max-width: 400px;
-        animation: slideIn 0.3s ease-out;
-    `;
-    
-    // Add animation styles
-    const style = document.createElement('style');
-    style.textContent = `
-        @keyframes slideIn {
-            from { transform: translateX(100%); opacity: 0; }
-            to { transform: translateX(0); opacity: 1; }
+
+    function updateThemeIcon(theme) {
+        const lightIcon = document.querySelector('.theme-btn .light-icon');
+        const darkIcon = document.querySelector('.theme-btn .dark-icon');
+        if (!lightIcon || !darkIcon) return;
+        lightIcon.style.display = theme === 'dark' ? 'none' : 'block';
+        darkIcon.style.display = theme === 'dark' ? 'block' : 'none';
+    }
+
+    function initializeStripe() {
+        if (checkoutConfigured('starter') && typeof Stripe !== 'undefined') {
+            stripe = Stripe(SITE_CONFIG.stripePublishableKey);
         }
-        .notification button {
-            background: none;
-            border: none;
+    }
+
+    // If checkout is not configured yet, say so next to the pricing cards
+    // instead of letting visitors discover it via a broken payment page.
+    function updateCheckoutNote() {
+        const note = document.getElementById('checkout-note');
+        if (note && checkoutConfigured('starter')) {
+            note.remove();
+        }
+    }
+
+    function updateFooterYear() {
+        const year = document.getElementById('footer-year');
+        if (year) year.textContent = String(new Date().getFullYear());
+    }
+
+    function trackPageView() {
+        if (typeof gtag !== 'undefined') {
+            gtag('event', 'page_view', {
+                page_title: document.title,
+                page_location: window.location.href
+            });
+        }
+    }
+
+    function setupEventListeners() {
+        const emailForm = document.getElementById('email-form');
+        if (emailForm) {
+            emailForm.addEventListener('submit', handleEmailSignup);
+        }
+
+        document.querySelectorAll('.affiliate-link').forEach(link => {
+            link.addEventListener('click', trackAffiliateClick);
+        });
+
+        const navToggle = document.querySelector('.nav-toggle');
+        const navMenu = document.querySelector('.nav-menu');
+        if (navToggle && navMenu) {
+            navToggle.addEventListener('click', () => {
+                const open = navMenu.classList.toggle('active');
+                navToggle.setAttribute('aria-expanded', String(open));
+            });
+        }
+
+        document.querySelectorAll('.nav-menu a[href^="#"]').forEach(link => {
+            link.addEventListener('click', handleSmoothScroll);
+        });
+
+        window.addEventListener('scroll', trackScrollDepth, { passive: true });
+    }
+
+    // Handle email signup (lead generation)
+    async function handleEmailSignup(e) {
+        e.preventDefault();
+
+        const emailInput = document.getElementById('email');
+        const email = emailInput.value.trim();
+        const submitButton = e.target.querySelector('button[type="submit"]');
+
+        if (!validateEmail(email)) {
+            showNotification('Please enter a valid email address.', 'error');
+            return;
+        }
+
+        if (!newsletterConfigured()) {
+            showNotification(
+                'The newsletter is not set up yet, so we cannot take signups right now. ' +
+                'Your email was not stored or sent anywhere.',
+                'info'
+            );
+            return;
+        }
+
+        submitButton.classList.add('loading');
+        submitButton.disabled = true;
+
+        try {
+            const response = await fetch(SITE_CONFIG.newsletterEndpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email })
+            });
+            if (!response.ok) {
+                throw new Error('Subscription failed');
+            }
+            trackEmailSignup();
+            showNotification('Thanks for subscribing — please check your inbox to confirm.', 'success');
+            emailInput.value = '';
+        } catch (error) {
+            console.error('Email signup error:', error);
+            showNotification('Signup failed. Please try again later.', 'error');
+        } finally {
+            submitButton.classList.remove('loading');
+            submitButton.disabled = false;
+        }
+    }
+
+    // Record that a signup happened, without keeping the address itself in
+    // the browser. Capped so storage cannot grow without bound.
+    function trackEmailSignup() {
+        if (typeof gtag !== 'undefined') {
+            gtag('event', 'lead_generation', {
+                event_category: 'Email',
+                event_label: 'Newsletter Signup',
+                value: 1
+            });
+        }
+        recordLocalEvent('conversions', { type: 'email_signup', timestamp: new Date().toISOString() });
+    }
+
+    function trackAffiliateClick(e) {
+        const link = e.currentTarget;
+        const product = link.dataset.product || 'partner site';
+
+        if (typeof gtag !== 'undefined') {
+            gtag('event', 'affiliate_click', {
+                event_category: 'Affiliate',
+                event_label: product,
+                transport_type: 'beacon'
+            });
+        }
+        recordLocalEvent('affiliateClicks', {
+            product,
+            timestamp: new Date().toISOString()
+        });
+        showNotification(`Opening ${product} in a new tab.`, 'info');
+    }
+
+    function recordLocalEvent(key, event) {
+        try {
+            const events = JSON.parse(localStorage.getItem(key) || '[]');
+            events.push(event);
+            localStorage.setItem(key, JSON.stringify(events.slice(-100)));
+        } catch (error) {
+            // Storage may be unavailable (private mode); analytics are optional.
+        }
+    }
+
+    // Handle premium subscription (Stripe integration)
+    async function subscribe(plan) {
+        if (!checkoutConfigured(plan) || !stripe) {
+            showNotification(
+                'Premium checkout is not set up yet, so no payment was taken. ' +
+                'Please check back once payments are live.',
+                'info'
+            );
+            return;
+        }
+
+        try {
+            if (typeof gtag !== 'undefined') {
+                gtag('event', 'subscription_attempt', {
+                    event_category: 'Subscription',
+                    event_label: plan,
+                    value: getPlanValue(plan)
+                });
+            }
+
+            const { error } = await stripe.redirectToCheckout({
+                lineItems: [{ price: SITE_CONFIG.stripePriceIds[plan], quantity: 1 }],
+                mode: 'subscription',
+                successUrl: `${window.location.origin}/success?plan=${plan}`,
+                cancelUrl: `${window.location.origin}/cancel`
+            });
+
+            if (error) {
+                console.error('Stripe error:', error);
+                showNotification('Payment could not be started. Please try again.', 'error');
+            }
+        } catch (error) {
+            console.error('Subscription error:', error);
+            showNotification('Something went wrong. Please try again.', 'error');
+        }
+    }
+
+    function getPlanValue(plan) {
+        const values = { starter: 29, pro: 79, elite: 199 };
+        return values[plan] || 0;
+    }
+
+    // Affiliate income calculator UI
+    function calculateIncome() {
+        const visitors = parseFloat(document.getElementById('visitors').value);
+        const conversionRate = parseFloat(document.getElementById('conversion').value);
+        const avgCommission = parseFloat(document.getElementById('commission').value);
+        const resultDiv = document.getElementById('income-result');
+
+        const result = calculateAffiliateIncome(visitors, conversionRate, avgCommission);
+        resultDiv.textContent = '';
+
+        if (result.error) {
+            showNotification(result.error, 'error');
+            resultDiv.textContent = result.error;
+            return;
+        }
+
+        const heading = document.createElement('h4');
+        heading.textContent = 'Estimated potential income (not a guarantee):';
+        const monthly = document.createElement('p');
+        monthly.textContent = `Monthly: ${formatCurrency(result.monthly)}`;
+        const yearly = document.createElement('p');
+        yearly.textContent = `Yearly: ${formatCurrency(result.yearly)}`;
+        resultDiv.append(heading, monthly, yearly);
+
+        if (typeof gtag !== 'undefined') {
+            gtag('event', 'calculator_use', {
+                event_category: 'Tools',
+                event_label: 'Income Calculator',
+                value: Math.round(result.monthly)
+            });
+        }
+    }
+
+    // Track scroll depth milestones for engagement metrics
+    let maxScrollDepth = 0;
+    const reportedMilestones = new Set();
+    function trackScrollDepth() {
+        const scrollable = document.body.scrollHeight - window.innerHeight;
+        if (scrollable <= 0) return;
+        const scrollDepth = Math.round((window.scrollY / scrollable) * 100);
+        if (scrollDepth <= maxScrollDepth) return;
+        maxScrollDepth = scrollDepth;
+
+        [25, 50, 75, 90].forEach(milestone => {
+            if (scrollDepth >= milestone && !reportedMilestones.has(milestone)) {
+                reportedMilestones.add(milestone);
+                if (typeof gtag !== 'undefined') {
+                    gtag('event', 'scroll_depth', {
+                        event_category: 'Engagement',
+                        event_label: `${milestone}%`,
+                        value: milestone
+                    });
+                }
+            }
+        });
+    }
+
+    // Animate statistics on page load (skipped for reduced-motion users)
+    function animateStats() {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+        document.querySelectorAll('.stat-card h3').forEach(stat => {
+            const finalValue = stat.textContent;
+            const numericValue = parseInt(finalValue.replace(/[^0-9]/g, ''), 10);
+            if (isNaN(numericValue)) return;
+
+            let currentValue = 0;
+            const increment = numericValue / 50;
+            const timer = setInterval(() => {
+                currentValue += increment;
+                if (currentValue >= numericValue) {
+                    stat.textContent = finalValue;
+                    clearInterval(timer);
+                } else {
+                    const formatted = Math.floor(currentValue).toLocaleString();
+                    stat.textContent = finalValue.replace(/[0-9,]+/, formatted);
+                }
+            }, 30);
+        });
+    }
+
+    function handleSmoothScroll(e) {
+        const targetId = e.currentTarget.getAttribute('href');
+        const targetSection = targetId && document.querySelector(targetId);
+        if (!targetSection) return; // Let the browser handle missing anchors.
+        e.preventDefault();
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({
+            top: targetSection.offsetTop - 80, // Account for fixed header
+            behavior: reduceMotion ? 'auto' : 'smooth'
+        });
+    }
+
+    // Show notifications to users. Built with textContent so a message can
+    // never inject markup into the page.
+    function showNotification(message, type = 'info') {
+        const existingNotification = document.querySelector('.notification');
+        if (existingNotification) {
+            existingNotification.remove();
+        }
+
+        const notification = document.createElement('div');
+        notification.className = `notification notification-${type}`;
+        notification.setAttribute('role', 'status');
+
+        const text = document.createElement('span');
+        text.textContent = message;
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.setAttribute('aria-label', 'Dismiss notification');
+        close.textContent = '×';
+        close.addEventListener('click', () => notification.remove());
+        notification.append(text, close);
+
+        notification.style.cssText = `
+            position: fixed;
+            top: 100px;
+            right: 20px;
+            background: ${type === 'success' ? '#28a745' : type === 'error' ? '#dc3545' : '#007bff'};
             color: white;
-            font-size: 18px;
-            cursor: pointer;
-            padding: 0;
-            width: 20px;
-            height: 20px;
+            padding: 15px 20px;
+            border-radius: 5px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            z-index: 10000;
             display: flex;
             align-items: center;
-            justify-content: center;
-        }
-    `;
-    document.head.appendChild(style);
-    
-    // Add to page
-    document.body.appendChild(notification);
-    
-    // Auto-remove after 5 seconds
-    setTimeout(() => {
-        if (notification.parentElement) {
-            notification.remove();
-        }
-    }, 5000);
-}
+            gap: 10px;
+            max-width: 400px;
+            animation: slideIn 0.3s ease-out;
+        `;
 
-// Revenue tracking and optimization
-function optimizeRevenue() {
-    // Analyze user behavior for revenue optimization
-    const behaviorData = {
-        scrollDepth: maxScrollDepth,
-        timeOnSite: Date.now() - performance.timing.navigationStart,
-        clicksCount: getClickCount(),
-        conversions: getConversions()
-    };
-    
-    // Optimize based on behavior
-    if (behaviorData.scrollDepth > 75 && behaviorData.timeOnSite > 60000) {
-        // High engagement - show premium offer
-        showPremiumOffer();
-    } else if (behaviorData.clicksCount > 3) {
-        // Active user - show affiliate recommendations
-        showAffiliateRecommendations();
+        if (!document.getElementById('notification-styles')) {
+            const style = document.createElement('style');
+            style.id = 'notification-styles';
+            style.textContent = `
+                @keyframes slideIn {
+                    from { transform: translateX(100%); opacity: 0; }
+                    to { transform: translateX(0); opacity: 1; }
+                }
+                .notification button {
+                    background: none;
+                    border: none;
+                    color: white;
+                    font-size: 18px;
+                    cursor: pointer;
+                    padding: 0;
+                    width: 20px;
+                    height: 20px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+            `;
+            document.head.appendChild(style);
+        }
+
+        document.body.appendChild(notification);
+        setTimeout(() => notification.remove(), 5000);
     }
+
+    // Buttons in index.html call these by name.
+    window.subscribe = subscribe;
+    window.calculateIncome = calculateIncome;
 }
 
-// Show premium offer modal for engaged users
-function showPremiumOffer() {
-    // Implementation for premium offer modal
-    console.log('Showing premium offer to engaged user');
-}
-
-// Show affiliate recommendations
-function showAffiliateRecommendations() {
-    // Implementation for affiliate recommendation popup
-    console.log('Showing affiliate recommendations to active user');
-}
-
-// Get click count from session
-function getClickCount() {
-    return parseInt(sessionStorage.getItem('clickCount') || '0');
-}
-
-// Get conversions from localStorage
-function getConversions() {
-    return JSON.parse(localStorage.getItem('conversions') || '[]');
-}
-
-// Track all clicks for behavior analysis
-document.addEventListener('click', function() {
-    const clickCount = getClickCount() + 1;
-    sessionStorage.setItem('clickCount', clickCount.toString());
-});
-
-// Initialize revenue optimization on page load
-window.addEventListener('load', function() {
-    setTimeout(optimizeRevenue, 10000); // Optimize after 10 seconds
-});
-
-// Export functions for testing
+// Export pure helpers for testing
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
-        validateEmail,
-        calculateIncome,
-        trackAffiliateClick,
-        handleEmailSignup
+        SITE_CONFIG,
+        isPlaceholder,
+        checkoutConfigured,
+        newsletterConfigured,
+        calculateAffiliateIncome,
+        formatCurrency,
+        validateEmail
     };
 }

@@ -204,6 +204,37 @@ Monitor your income generation with:
 - **SEO**: SEMrush, Ahrefs
 - **Social**: Buffer, Hootsuite
 
+## ✅ Honest-by-default configuration
+
+Features stay visibly **off** until you configure them with real values —
+the site never fakes a checkout, a newsletter signup, or a download:
+
+- **Premium checkout**: set `stripePublishableKey` and the real Stripe
+  Price IDs in `SITE_CONFIG` at the top of `script.js`. While the
+  placeholders remain, the pricing buttons explain that checkout is not
+  live and no payment is taken.
+- **Newsletter**: set `SITE_CONFIG.newsletterEndpoint` to an endpoint
+  that accepts `POST { email }` JSON. While it is empty, the form tells
+  visitors signups are not open and stores nothing.
+- **Analytics**: replace `GA_MEASUREMENT_ID` in `index.html` with a real
+  `G-...` ID; the tag does not load before that.
+- **Ads**: AdSense units load once per page view. There is deliberately
+  no auto-refresh timer — refreshing ad units to inflate impressions is
+  invalid traffic and risks the AdSense account. Affiliate links carry
+  `rel="sponsored noopener noreferrer"` and the page shows affiliate and
+  earnings disclosures; the stats and testimonials are labelled as
+  illustrative examples until real, permissioned ones replace them.
+- **Privacy**: the page stores only the theme and ad-layout preference
+  in the browser; visitor fingerprints and email addresses are not kept
+  in `localStorage`.
+
+Run the tests (calculator validation, placeholder detection, disclosure
+and ad-policy invariants) with:
+
+```bash
+npm test
+```
+
 ## 🤝 Support & Community
 
 Need help getting started?

@@ -1248,3 +1248,57 @@ p {
     0% { transform: translate(-50%, -50%) rotate(0deg); }
     100% { transform: translate(-50%, -50%) rotate(360deg); }
 }
+/* Disclosure and illustrative-figure notes */
+.disclosure-note,
+.illustrative-note {
+    color: var(--text-muted);
+    font-size: 0.92rem;
+    max-width: 760px;
+    margin: 0 auto 1.5rem;
+    text-align: center;
+}
+
+.calculator .illustrative-note {
+    margin-bottom: 0;
+    text-align: left;
+}
+
+.footer-bottom .disclosure-note {
+    text-align: left;
+    margin: 0 0 1rem;
+    max-width: none;
+}
+
+/* Calculator field labels */
+.calculator label {
+    font-weight: 600;
+    color: var(--text-primary);
+    text-align: left;
+}
+
+/* Screen-reader-only text (form labels) */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Nav toggle is a real <button> now; keep the hamburger look */
+button.nav-toggle {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 8px;
+}
+
+button.nav-toggle:focus-visible,
+.theme-btn:focus-visible {
+    outline: 2px solid var(--nav-hover);
+    outline-offset: 2px;
+}

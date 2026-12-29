@@ -18,13 +18,19 @@
         });
     </script>
     
-    <!-- Google Analytics -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=GA_MEASUREMENT_ID"></script>
+    <!-- Google Analytics (loads only once a real measurement ID is set) -->
     <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-        gtag('config', 'GA_MEASUREMENT_ID');
+        var GA_MEASUREMENT_ID = 'GA_MEASUREMENT_ID'; // replace with G-XXXXXXXXXX
+        if (GA_MEASUREMENT_ID.indexOf('G-') === 0) {
+            var gaScript = document.createElement('script');
+            gaScript.async = true;
+            gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_MEASUREMENT_ID;
+            document.head.appendChild(gaScript);
+            window.dataLayer = window.dataLayer || [];
+            window.gtag = function(){dataLayer.push(arguments);};
+            gtag('js', new Date());
+            gtag('config', GA_MEASUREMENT_ID);
+        }
     </script>
     
     <!-- Stripe -->
@@ -43,7 +49,7 @@
             <div class="nav-brand">
                 <h1><i class="fas fa-chart-line"></i> Income Generator Hub</h1>
             </div>
-            <ul class="nav-menu">
+            <ul class="nav-menu" id="nav-menu">
                 <li><a href="#home">Home</a></li>
                 <li><a href="#guides">Guides</a></li>
                 <li><a href="#tools">Tools</a></li>
@@ -56,11 +62,12 @@
                     </button>
                 </li>
             </ul>
-            <div class="nav-toggle">
+            <button type="button" class="nav-toggle" aria-label="Toggle navigation menu"
+                    aria-expanded="false" aria-controls="nav-menu">
                 <span></span>
                 <span></span>
                 <span></span>
-            </div>
+            </button>
         </nav>
     </header>
 
@@ -82,7 +89,8 @@
     <!-- Income Stats Dashboard -->
     <section class="stats-section">
         <div class="container">
-            <h2>Real Income Generation Methods</h2>
+            <h2>Income Generation Methods</h2>
+            <p class="illustrative-note">The figures below are illustrative examples of what these methods can involve — not measured results, averages, or a guarantee of earnings.</p>
             <div class="stats-grid">
                 <div class="stat-card">
                     <i class="fas fa-dollar-sign"></i>
@@ -124,13 +132,14 @@
     <!-- Income Methods Section -->
     <section id="guides" class="methods-section">
         <div class="container">
-            <h2>Proven Income Generation Methods</h2>
+            <h2>Income Generation Methods</h2>
+            <p class="disclosure-note"><strong>Affiliate disclosure:</strong> some links on this page are affiliate links. If you sign up through them, we may earn a commission at no extra cost to you. We only link to services relevant to the methods described.</p>
             <div class="methods-grid">
                 <div class="method-card">
                     <i class="fas fa-handshake"></i>
                     <h3>Affiliate Marketing</h3>
                     <p>Earn commissions by promoting products you love. Start with Amazon Associates and expand to high-paying programs.</p>
-                    <a href="https://affiliate-program.amazon.com/" target="_blank" class="affiliate-link" data-product="amazon-associates">Join Amazon Associates</a>
+                    <a href="https://affiliate-program.amazon.com/" target="_blank" rel="sponsored noopener noreferrer" class="affiliate-link" data-product="amazon-associates">Join Amazon Associates</a>
                 </div>
                 <div class="method-card">
                     <i class="fas fa-laptop-code"></i>
@@ -142,13 +151,13 @@
                     <i class="fas fa-envelope"></i>
                     <h3>Email Marketing</h3>
                     <p>Build an email list and monetize through newsletters, product promotions, and automated sequences.</p>
-                    <a href="https://mailchimp.com/" target="_blank" class="affiliate-link" data-product="mailchimp">Start with Mailchimp</a>
+                    <a href="https://mailchimp.com/" target="_blank" rel="sponsored noopener noreferrer" class="affiliate-link" data-product="mailchimp">Start with Mailchimp</a>
                 </div>
                 <div class="method-card">
                     <i class="fas fa-ad"></i>
                     <h3>Display Advertising</h3>
                     <p>Monetize your traffic with Google AdSense, Media.net, and other ad networks.</p>
-                    <a href="https://www.google.com/adsense/" target="_blank" class="affiliate-link" data-product="adsense">Apply to AdSense</a>
+                    <a href="https://www.google.com/adsense/" target="_blank" rel="sponsored noopener noreferrer" class="affiliate-link" data-product="adsense">Apply to AdSense</a>
                 </div>
             </div>
         </div>
@@ -173,7 +182,8 @@
             <h2>Get the Free Income Generation Starter Kit</h2>
             <p>Download our comprehensive guide with templates, checklists, and proven strategies to start earning online today.</p>
             <form id="email-form" class="email-form">
-                <input type="email" id="email" placeholder="Enter your email address" required>
+                <label class="visually-hidden" for="email">Email address</label>
+                <input type="email" id="email" name="email" autocomplete="email" placeholder="Enter your email address" required>
                 <button type="submit" class="btn btn-primary">Get Free Guide</button>
             </form>
             <p class="privacy-note">We respect your privacy. Unsubscribe at any time.</p>
@@ -186,6 +196,7 @@
             <h2>Premium Income Mastery Course</h2>
             <p>Unlock advanced strategies, exclusive tools, and 1-on-1 support to accelerate your income generation.</p>
             
+            <p class="disclosure-note" id="checkout-note">Premium checkout is not live yet — the buttons below will not take a payment until payment setup is complete.</p>
             <div class="pricing-cards">
                 <div class="pricing-card">
                     <h3>Starter</h3>
@@ -237,24 +248,28 @@
                 <div class="tool-card">
                     <h3>Affiliate Income Calculator</h3>
                     <div class="calculator">
-                        <input type="number" id="visitors" placeholder="Monthly visitors">
-                        <input type="number" id="conversion" placeholder="Conversion rate (%)">
-                        <input type="number" id="commission" placeholder="Average commission ($)">
-                        <button onclick="calculateIncome()" class="btn btn-outline">Calculate</button>
-                        <div id="income-result" class="result"></div>
+                        <label for="visitors">Monthly visitors</label>
+                        <input type="number" id="visitors" min="1" step="1" inputmode="numeric" placeholder="e.g. 10000">
+                        <label for="conversion">Conversion rate (%)</label>
+                        <input type="number" id="conversion" min="0" max="100" step="0.1" inputmode="decimal" placeholder="e.g. 2">
+                        <label for="commission">Average commission ($)</label>
+                        <input type="number" id="commission" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 25">
+                        <button type="button" onclick="calculateIncome()" class="btn btn-outline">Calculate</button>
+                        <div id="income-result" class="result" aria-live="polite"></div>
+                        <p class="illustrative-note">A simple estimate (visitors × conversion × commission). Real earnings vary and are never guaranteed.</p>
                     </div>
                 </div>
                 
                 <div class="tool-card">
                     <h3>Recommended Tools & Services</h3>
                     <div class="recommendations">
-                        <a href="https://www.bluehost.com/" target="_blank" class="affiliate-link" data-product="bluehost">
+                        <a href="https://www.bluehost.com/" target="_blank" rel="sponsored noopener noreferrer" class="affiliate-link" data-product="bluehost">
                             <i class="fas fa-server"></i> Bluehost Hosting - Start your website
                         </a>
-                        <a href="https://www.canva.com/" target="_blank" class="affiliate-link" data-product="canva">
+                        <a href="https://www.canva.com/" target="_blank" rel="sponsored noopener noreferrer" class="affiliate-link" data-product="canva">
                             <i class="fas fa-paint-brush"></i> Canva Pro - Create stunning visuals
                         </a>
-                        <a href="https://clickfunnels.com/" target="_blank" class="affiliate-link" data-product="clickfunnels">
+                        <a href="https://clickfunnels.com/" target="_blank" rel="sponsored noopener noreferrer" class="affiliate-link" data-product="clickfunnels">
                             <i class="fas fa-funnel-dollar"></i> ClickFunnels - Build sales funnels
                         </a>
                     </div>
@@ -267,6 +282,7 @@
     <section class="testimonials">
         <div class="container">
             <h2>Success Stories</h2>
+            <p class="illustrative-note">Illustrative examples of the outcomes readers aim for — replace with real, permissioned testimonials before relying on them.</p>
             <div class="testimonials-grid">
                 <div class="testimonial">
                     <p>"I went from $0 to $3,000/month in affiliate commissions using the strategies taught here!"</p>
@@ -298,7 +314,7 @@
     </div>
 
     <!-- Footer -->
-    <footer class="footer">
+    <footer class="footer" id="contact">
         <div class="container">
             <div class="footer-content">
                 <div class="footer-section">
@@ -311,20 +327,21 @@
                         <li><a href="#guides">Income Guides</a></li>
                         <li><a href="#tools">Free Tools</a></li>
                         <li><a href="#premium">Premium Course</a></li>
-                        <li><a href="/privacy">Privacy Policy</a></li>
+                        <li><a href="#privacy">Privacy &amp; disclosures</a></li>
                     </ul>
                 </div>
                 <div class="footer-section">
                     <h4>Connect</h4>
                     <div class="social-links">
-                        <a href="#"><i class="fab fa-twitter"></i></a>
-                        <a href="#"><i class="fab fa-youtube"></i></a>
-                        <a href="#"><i class="fab fa-linkedin"></i></a>
+                        <a href="#" aria-label="Twitter (coming soon)"><i class="fab fa-twitter"></i></a>
+                        <a href="#" aria-label="YouTube (coming soon)"><i class="fab fa-youtube"></i></a>
+                        <a href="#" aria-label="LinkedIn (coming soon)"><i class="fab fa-linkedin"></i></a>
                     </div>
                 </div>
             </div>
-            <div class="footer-bottom">
-                <p>&copy; 2024 Income Generator Hub. All rights reserved.</p>
+            <div class="footer-bottom" id="privacy">
+                <p class="disclosure-note"><strong>Earnings disclaimer:</strong> this site shares educational information about online income methods. Nothing here is financial advice or a promise of earnings; results depend on effort, experience, and market conditions, and many people earn little or nothing. <strong>Privacy:</strong> ads and analytics are provided by Google (AdSense/Analytics) under their own policies; this page stores only your theme and ad-layout preference in your browser.</p>
+                <p>&copy; <span id="footer-year">2024</span> Income Generator Hub. All rights reserved.</p>
             </div>
         </div>
     </footer>

@@ -1,5 +1,10 @@
 // Advertisement Configuration and Management
-// Replace placeholder values with your actual ad network credentials
+// Replace placeholder values with your actual ad network credentials.
+//
+// Policy note: ads are loaded once, when the page loads. This file
+// deliberately does NOT auto-refresh ad units or re-request ads on a
+// timer — refreshing AdSense units to inflate impressions is invalid
+// traffic and can get the account suspended.
 
 const AdConfig = {
     // Google AdSense Configuration
@@ -17,253 +22,189 @@ const AdConfig = {
     // Media.net Configuration (AdSense Alternative)
     mediaNet: {
         customerId: 'XXXXXXXX', // Replace with your Media.net customer ID
-        enabled: false // Set to true to enable Media.net ads
+        enabled: false // Set to true (with a real ID) to enable Media.net ads
     },
 
-    // PropellerAds Configuration (High-paying alternative)
+    // PropellerAds Configuration (AdSense Alternative)
     propellerAds: {
         zoneId: 'XXXXXXX', // Replace with your PropellerAds zone ID
-        enabled: false // Set to true to enable PropellerAds
+        enabled: false // Set to true (with a real ID) to enable PropellerAds
     },
 
     // Ad Settings
     settings: {
-        enableAdBlock: true,     // Show message to users with ad blockers
-        lazyLoading: true,       // Load ads only when visible
-        refreshRate: 30000,      // Auto-refresh ads every 30 seconds
+        enableAdBlock: true,     // Show a dismissible note to users with ad blockers
         maxAdsPerPage: 5,        // Maximum number of ads per page
         mobileOptimized: true    // Optimize ads for mobile devices
     }
 };
 
-// Initialize ad systems
+// A network only loads when it is enabled AND its ID is no longer the
+// template placeholder.
+function adNetworkReady(network) {
+    const id = network.customerId || network.zoneId || network.publisherId || '';
+    return Boolean(id) && !id.includes('XXXX');
+}
+
+// Everything below needs a browser; guarding it keeps this file loadable
+// (and testable) under Node.
+if (typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', function () {
+        initializeAds();
+        optimizeForMobile();
+        setTimeout(optimizeRevenue, 10000);
+    });
+}
+
 function initializeAds() {
-    console.log('Initializing advertisement systems...');
-    
-    // Initialize Google AdSense
-    if (AdConfig.adsense.publisherId !== 'ca-pub-XXXXXXXXXX') {
+    if (adNetworkReady(AdConfig.adsense)) {
         initializeAdSense();
     }
-    
-    // Initialize backup ad networks
-    if (AdConfig.mediaNet.enabled) {
+    if (AdConfig.mediaNet.enabled && adNetworkReady(AdConfig.mediaNet)) {
         initializeMediaNet();
     }
-    
-    if (AdConfig.propellerAds.enabled) {
+    if (AdConfig.propellerAds.enabled && adNetworkReady(AdConfig.propellerAds)) {
         initializePropellerAds();
     }
-    
-    // Setup ad optimization
-    setupAdOptimization();
-    
-    // Setup ad blocker detection
+    setupAdABTest();
     if (AdConfig.settings.enableAdBlock) {
         detectAdBlocker();
     }
 }
 
-// Initialize Google AdSense
 function initializeAdSense() {
-    console.log('Loading Google AdSense...');
-    
-    // Auto ads configuration
     if (AdConfig.adsense.autoAds) {
-        (adsbygoogle = window.adsbygoogle || []).push({
+        (window.adsbygoogle = window.adsbygoogle || []).push({
             google_ad_client: AdConfig.adsense.publisherId,
             enable_page_level_ads: true
         });
     }
-    
-    // Track AdSense performance
     trackAdPerformance('adsense');
 }
 
-// Initialize Media.net (AdSense alternative)
 function initializeMediaNet() {
-    console.log('Loading Media.net ads...');
-    
-    // Media.net script loading
     const script = document.createElement('script');
     script.type = 'text/javascript';
     script.async = true;
-    script.src = `//contextual.media.net/dmedianet.js?cid=${AdConfig.mediaNet.customerId}`;
+    script.src = `https://contextual.media.net/dmedianet.js?cid=${encodeURIComponent(AdConfig.mediaNet.customerId)}`;
     document.head.appendChild(script);
-    
     trackAdPerformance('medianet');
 }
 
-// Initialize PropellerAds
 function initializePropellerAds() {
-    console.log('Loading PropellerAds...');
-    
-    // PropellerAds configuration
     window.propellerAdsConfig = {
-        zoneId: AdConfig.propellerAds.zoneId,
-        refreshRate: AdConfig.settings.refreshRate
+        zoneId: AdConfig.propellerAds.zoneId
     };
-    
     trackAdPerformance('propellerads');
 }
 
-// Setup ad optimization and A/B testing
-function setupAdOptimization() {
-    // A/B test different ad placements
-    const testGroup = localStorage.getItem('adTestGroup') || (Math.random() < 0.5 ? 'A' : 'B');
-    localStorage.setItem('adTestGroup', testGroup);
-    
-    console.log(`Ad test group: ${testGroup}`);
-    
-    // Apply different ad strategies based on test group
+// A/B test which placement variant a returning visitor sees. This only
+// toggles a CSS class; it never re-requests or refreshes an ad unit.
+function setupAdABTest() {
+    let testGroup = localStorage.getItem('adTestGroup');
+    if (testGroup !== 'A' && testGroup !== 'B') {
+        testGroup = Math.random() < 0.5 ? 'A' : 'B';
+        localStorage.setItem('adTestGroup', testGroup);
+    }
     if (testGroup === 'B') {
-        // Test alternative ad placements
         document.body.classList.add('ad-test-group-b');
     }
-    
-    // Lazy load ads for better performance
-    if (AdConfig.settings.lazyLoading) {
-        setupLazyAdLoading();
-    }
-    
-    // Auto-refresh ads for more revenue
-    if (AdConfig.settings.refreshRate > 0) {
-        setupAdRefresh();
-    }
 }
 
-// Lazy load ads when they become visible
-function setupLazyAdLoading() {
-    const adContainers = document.querySelectorAll('.ad-container');
-    
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                loadAd(entry.target);
-                observer.unobserve(entry.target);
-            }
-        });
-    }, {
-        rootMargin: '50px'
-    });
-    
-    adContainers.forEach(container => {
-        observer.observe(container);
-    });
+// Build one labelled ad unit with DOM APIs and request it exactly once.
+// (A <script> inserted via innerHTML never runs, which is why the old
+// floating/dynamic ads silently never loaded.)
+function createAdUnit(slot, format) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'ad-container dynamic-ad';
+
+    const ins = document.createElement('ins');
+    ins.className = 'adsbygoogle';
+    ins.style.display = 'block';
+    ins.dataset.adClient = AdConfig.adsense.publisherId;
+    ins.dataset.adSlot = slot;
+    ins.dataset.adFormat = format || 'auto';
+    wrapper.appendChild(ins);
+    return wrapper;
 }
 
-// Load individual ad
-function loadAd(container) {
-    const adScript = container.querySelector('script');
-    if (adScript && !container.classList.contains('ad-loaded')) {
-        container.classList.add('ad-loaded');
-        console.log('Loading ad:', container.className);
-        
-        // Execute the ad script
-        eval(adScript.textContent);
+function requestAd() {
+    try {
+        (window.adsbygoogle = window.adsbygoogle || []).push({});
+    } catch (error) {
+        console.log('Ad request error:', error);
     }
 }
 
-// Setup automatic ad refresh
-function setupAdRefresh() {
-    setInterval(() => {
-        refreshAds();
-    }, AdConfig.settings.refreshRate);
+function adCount() {
+    return document.querySelectorAll('.adsbygoogle').length;
 }
 
-// Refresh ads for increased revenue
-function refreshAds() {
-    const ads = document.querySelectorAll('.adsbygoogle');
-    
-    ads.forEach(ad => {
-        // Only refresh visible ads
-        if (isElementVisible(ad)) {
-            try {
-                (adsbygoogle = window.adsbygoogle || []).push({});
-                console.log('Refreshed ad');
-            } catch (error) {
-                console.log('Ad refresh error:', error);
-            }
-        }
-    });
-}
-
-// Check if element is visible
-function isElementVisible(element) {
-    const rect = element.getBoundingClientRect();
-    return rect.top >= 0 && rect.bottom <= window.innerHeight;
-}
-
-// Detect ad blockers and show message
+// Detect ad blockers and show a dismissible banner (not a blocking wall:
+// visitors can always keep reading).
 function detectAdBlocker() {
     const testAd = document.createElement('div');
-    testAd.innerHTML = '&nbsp;';
     testAd.className = 'adsbox';
     testAd.style.position = 'absolute';
     testAd.style.left = '-9999px';
+    testAd.textContent = ' ';
     document.body.appendChild(testAd);
-    
+
     setTimeout(() => {
-        if (testAd.offsetHeight === 0) {
+        const blocked = testAd.offsetHeight === 0;
+        testAd.remove();
+        if (blocked) {
             showAdBlockerMessage();
         }
-        document.body.removeChild(testAd);
     }, 100);
 }
 
-// Show message to users with ad blockers
 function showAdBlockerMessage() {
+    if (document.querySelector('.adblock-message')) return;
+
     const message = document.createElement('div');
     message.className = 'adblock-message';
-    message.innerHTML = `
-        <div class="adblock-content">
-            <h3>Support Our Site</h3>
-            <p>We noticed you're using an ad blocker. Our free content is supported by advertisements. Please consider:</p>
-            <ul>
-                <li>Whitelisting our site in your ad blocker</li>
-                <li>Subscribing to our premium content</li>
-                <li>Making a small donation</li>
-            </ul>
-            <button onclick="this.parentElement.parentElement.style.display='none'">Continue</button>
-        </div>
-    `;
-    
+    message.setAttribute('role', 'note');
+
+    const text = document.createElement('p');
+    text.textContent =
+        'This free site is supported by ads. If you find it useful, ' +
+        'please consider whitelisting it in your ad blocker.';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = 'Continue';
+    close.addEventListener('click', () => message.remove());
+    message.append(text, close);
+
     message.style.cssText = `
         position: fixed;
-        top: 0;
+        bottom: 0;
         left: 0;
-        width: 100%;
-        height: 100%;
-        background: rgba(0,0,0,0.8);
+        right: 0;
+        background: rgba(0,0,0,0.9);
+        color: white;
         z-index: 10000;
         display: flex;
         align-items: center;
         justify-content: center;
+        gap: 16px;
+        padding: 12px 20px;
+        font-size: 0.95rem;
     `;
-    
+
     document.body.appendChild(message);
 }
 
-// Track ad performance for optimization
+// Track which ad networks loaded, without storing user-agent fingerprints.
 function trackAdPerformance(network) {
-    const performanceData = {
-        network: network,
-        timestamp: new Date().toISOString(),
-        page: window.location.pathname,
-        userAgent: navigator.userAgent.substring(0, 100)
-    };
-    
-    // Store performance data
-    let adPerformance = JSON.parse(localStorage.getItem('adPerformance') || '[]');
-    adPerformance.push(performanceData);
-    
-    // Keep only last 100 entries
-    if (adPerformance.length > 100) {
-        adPerformance = adPerformance.slice(-100);
+    try {
+        const adPerformance = JSON.parse(localStorage.getItem('adPerformance') || '[]');
+        adPerformance.push({ network, timestamp: new Date().toISOString() });
+        localStorage.setItem('adPerformance', JSON.stringify(adPerformance.slice(-100)));
+    } catch (error) {
+        // Storage may be unavailable; analytics are optional.
     }
-    
-    localStorage.setItem('adPerformance', JSON.stringify(adPerformance));
-    
-    // Send to analytics
+
     if (typeof gtag !== 'undefined') {
         gtag('event', 'ad_network_load', {
             event_category: 'Advertising',
@@ -273,73 +214,53 @@ function trackAdPerformance(network) {
     }
 }
 
-// Mobile ad optimization
+// Mobile ad optimization: fewer units on small screens.
 function optimizeForMobile() {
-    if (window.innerWidth < 768) {
-        // Reduce number of ads on mobile
-        const ads = document.querySelectorAll('.ad-container');
-        ads.forEach((ad, index) => {
-            if (index > 2) { // Only show first 3 ads on mobile
-                ad.style.display = 'none';
-            }
-        });
-        
-        // Optimize ad sizes for mobile
-        const adElements = document.querySelectorAll('.adsbygoogle');
-        adElements.forEach(ad => {
-            ad.style.maxWidth = '100%';
-            ad.style.height = 'auto';
-        });
-    }
+    if (window.innerWidth >= 768) return;
+    document.querySelectorAll('.ad-container').forEach((ad, index) => {
+        if (index > 2) { // Only show first 3 ads on mobile
+            ad.style.display = 'none';
+        }
+    });
+    document.querySelectorAll('.adsbygoogle').forEach(ad => {
+        ad.style.maxWidth = '100%';
+        ad.style.height = 'auto';
+    });
 }
 
-// Revenue optimization based on user behavior
+// Offer one extra, clearly labelled ad placement to engaged readers.
+// Still a single request per unit — no refresh timers.
 function optimizeRevenue() {
-    const userBehavior = {
-        timeOnSite: Date.now() - performance.timing.navigationStart,
-        scrollDepth: Math.round((window.scrollY / document.body.scrollHeight) * 100),
-        clicks: parseInt(sessionStorage.getItem('clickCount') || '0')
-    };
-    
-    // Show more ads to engaged users
-    if (userBehavior.timeOnSite > 60000 && userBehavior.scrollDepth > 50) {
-        enableHighValueAds();
+    const timeOnSite = performance.now();
+    const scrollable = document.body.scrollHeight - window.innerHeight;
+    const scrollDepth = scrollable > 0
+        ? Math.round((window.scrollY / scrollable) * 100)
+        : 0;
+
+    if (timeOnSite > 60000 && scrollDepth > 50 &&
+        adCount() < AdConfig.settings.maxAdsPerPage) {
+        addDynamicAd();
     }
-    
-    // Optimize ad placement based on scroll behavior
-    if (userBehavior.scrollDepth > 75) {
+    if (scrollDepth > 75) {
         showFloatingAd();
     }
 }
 
-// Enable high-value ads for engaged users
-function enableHighValueAds() {
-    console.log('Enabling high-value ads for engaged user');
-    
-    // Add additional ad units
-    if (document.querySelectorAll('.ad-container').length < AdConfig.settings.maxAdsPerPage) {
-        addDynamicAd();
-    }
-}
-
-// Show floating ad for users who scroll deep
 function showFloatingAd() {
-    if (document.querySelector('.floating-ad')) return; // Already shown
-    
-    const floatingAd = document.createElement('div');
-    floatingAd.className = 'floating-ad';
-    floatingAd.innerHTML = `
-        <div class="floating-ad-content">
-            <button class="close-floating-ad" onclick="this.parentElement.parentElement.remove()">&times;</button>
-            <ins class="adsbygoogle"
-                 style="display:block"
-                 data-ad-client="${AdConfig.adsense.publisherId}"
-                 data-ad-slot="${AdConfig.adsense.adSlots.sidebar}"
-                 data-ad-format="rectangle"></ins>
-            <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
-        </div>
-    `;
-    
+    if (document.querySelector('.floating-ad')) return;
+    if (adCount() >= AdConfig.settings.maxAdsPerPage) return;
+
+    const floatingAd = createAdUnit(AdConfig.adsense.adSlots.sidebar, 'rectangle');
+    floatingAd.classList.add('floating-ad');
+
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'close-floating-ad';
+    close.setAttribute('aria-label', 'Close advertisement');
+    close.textContent = '×';
+    close.addEventListener('click', () => floatingAd.remove());
+    floatingAd.prepend(close);
+
     floatingAd.style.cssText = `
         position: fixed;
         bottom: 20px;
@@ -350,39 +271,19 @@ function showFloatingAd() {
         box-shadow: 0 5px 15px rgba(0,0,0,0.3);
         max-width: 300px;
     `;
-    
+
     document.body.appendChild(floatingAd);
+    requestAd();
 }
 
-// Add dynamic ad based on content
 function addDynamicAd() {
-    const content = document.querySelector('.methods-section');
+    const content = document.querySelector('.methods-section .container');
     if (!content) return;
-    
-    const dynamicAd = document.createElement('div');
-    dynamicAd.className = 'ad-container dynamic-ad';
-    dynamicAd.innerHTML = `
-        <ins class="adsbygoogle"
-             style="display:block"
-             data-ad-client="${AdConfig.adsense.publisherId}"
-             data-ad-slot="${AdConfig.adsense.adSlots.sidebar}"
-             data-ad-format="auto"></ins>
-        <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
-    `;
-    
-    content.appendChild(dynamicAd);
+    content.appendChild(createAdUnit(AdConfig.adsense.adSlots.sidebar, 'auto'));
+    requestAd();
 }
 
-// Initialize everything when page loads
-document.addEventListener('DOMContentLoaded', function() {
-    initializeAds();
-    optimizeForMobile();
-    
-    // Optimize revenue after user interaction
-    setTimeout(optimizeRevenue, 10000);
-});
-
-// Export for use in other scripts
+// Export for tests and other scripts
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = AdConfig;
+    module.exports = { AdConfig, adNetworkReady };
 }
